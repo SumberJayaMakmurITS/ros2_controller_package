@@ -18,7 +18,7 @@ public:
   {
     publisher_ = this->create_publisher<geometry_msgs::msg::Twist>("/cmd_vel", 10);
     serial_publisher_ = this->create_publisher<std_msgs::msg::String>("/serial_data", 10);
-    timer_ = this->create_wall_timer(500ms, std::bind(&Controller::timer_callback,this));
+    timer_ = this->create_wall_timer(20ms, std::bind(&Controller::timer_callback,this));
     subscription_ = this->create_subscription<sensor_msgs::msg::Joy>("/joy", 10, std::bind(&Controller::joy_callback, this, _1));
   }
 
@@ -35,12 +35,16 @@ private:
   double yaw_ = 0.0;
   double depth_ = 0.0;
   double START_ = 0.0;
+  double STOP_ = 0.0;
+  double KILL_ = 0.0;
   std::string command="EMPTY";
   void joy_callback(const sensor_msgs::msg::Joy::SharedPtr msg){
     if (msg->axes.size() < 6 || msg->buttons.size() < 11) {
       return;
     }
-    START_ = msg->buttons[0];
+    START_ = msg->buttons[1];
+    STOP_ = msg->buttons[0];
+    KILL_ = msg->buttons[2];
     x_ = msg->axes[1];
     y_ = msg->axes[0];
     yaw_ = msg->axes[3];
@@ -60,9 +64,12 @@ private:
 
     std_msgs::msg::String msg;
     if (static_cast<int>(START_)) {
-      if (command == "BEEP") command = "empty";
-      else command = "BEEP";
-    }
+      command="START";
+    } else if (static_cast<int>(STOP_)){
+      command="STOP";
+    } else if (static_cast<int>(KILL_)){
+      command="KILL";
+    } 
     msg.data = command;
     serial_publisher_->publish(msg);
   }
